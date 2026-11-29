@@ -39,7 +39,8 @@ test('anonymous test assistance reads privately but cannot write Monday',async()
  assert.equal((await send(DB,'/api/panel-monday',null,'outsider')).status,403);
  assert.equal((await send(DB,'/api/panel-monday',null,'desk')).status,200);
 });
-test('chat saves the applicable routine under the real person, only once',async()=>{
+test('chat saves the applicable routine under the real person, only once',async t=>{
+ t.mock.timers.enable({apis:['Date'],now:new Date('2026-11-17T16:00:00Z')});
  const DB=db();const payload={message:'Fechei o caixa de hoje.',area:'reception'};
  const a=await send(DB,'/api/panel-assistant',payload,'desk');assert.equal(a.status,200);
  assert.equal((await a.json()).kind,'saved');
