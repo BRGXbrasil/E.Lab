@@ -2,13 +2,15 @@
  const SUPABASE_URL='https://yrmsnykdxxqomkvxqnki.supabase.co';
  const PUBLIC_KEY='sb_publishable_nviD65C5Y-mgrj04dwEheQ_x17AjVfL';
  const API='https://elab.dazzlingbegonia2.chatgpt.site';
+ const RECOVERY_URL='https://brgxbrasil.github.io/E.Lab/?recovery=1';
  const app=document.querySelector('#app');
- const client=window.supabase?.createClient(SUPABASE_URL,PUBLIC_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,storageKey:'elab-hub-auth'}});
- let resolveReady,authenticatedId=null;
+ const client=window.supabase?.createClient(SUPABASE_URL,PUBLIC_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:'elab-hub-auth'}});
+ let resolveReady,authenticatedId=null,recovering=/[?&]recovery=1(?:&|$)/.test(location.search||'')||/(?:^#|&)type=recovery(?:&|$)/.test(location.hash||'');
  const ready=new Promise(resolve=>{resolveReady=resolve});
  const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  function showLogin(message=''){
-  app.innerHTML=`<main class="login-page"><section class="card login-card"><div class="wordmark">E.Lab Hub<span>BOUTIQUE</span></div><h1>Bem-vinda</h1><p class="sub">Entre com seu acesso individual.</p><form id="hub-login"><label><span class="field-label">Nome de usuário ou e-mail</span><input class="field" name="username" autocomplete="username" maxlength="160" required></label><label><span class="field-label">Senha</span><input class="field" name="password" type="password" autocomplete="current-password" maxlength="200" required></label><p id="login-feedback" role="status" aria-live="polite">${escape(message)}</p><button class="btn primary" type="submit">Entrar</button></form><p class="help">Para criar ou recuperar seu acesso, fale com a Gestão.</p></section></main>`;
+  app.innerHTML=`<main class="login-page"><section class="card login-card"><div class="wordmark">E.Lab Hub<span>BOUTIQUE</span></div><h1>Bem-vinda</h1><p class="sub">Entre com seu acesso individual.</p><form id="hub-login"><label><span class="field-label">Nome de usuário ou e-mail</span><input class="field" name="username" autocomplete="username" maxlength="160" required></label><label><span class="field-label">Senha</span><input class="field" name="password" type="password" autocomplete="current-password" maxlength="200" required></label><p id="login-feedback" role="status" aria-live="polite">${escape(message)}</p><button class="btn primary" type="submit">Entrar</button></form><button class="btn" id="open-recovery" type="button">Não tenho senha / Esqueci minha senha</button></section></main>`;
+  const recoveryButton=document.querySelector('#open-recovery');if(recoveryButton)recoveryButton.onclick=()=>showRecoveryRequest();
   const form=document.querySelector('#hub-login');
   form.addEventListener('submit',async event=>{
    event.preventDefault();const button=form.querySelector('button'),feedback=document.querySelector('#login-feedback');button.disabled=true;feedback.textContent='Entrando…';
@@ -29,6 +31,25 @@
    }catch(error){feedback.textContent=error.message||'Não foi possível entrar. Tente novamente.';button.disabled=false;}
   });
  }
+ function loginFrame(title,subtitle,content){return `<main class="login-page"><section class="card login-card"><div class="wordmark">E.Lab Hub<span>BOUTIQUE</span></div><h1>${escape(title)}</h1><p class="sub">${escape(subtitle)}</p>${content}</section></main>`}
+ function showRecoveryRequest(message=''){
+  app.innerHTML=loginFrame('Definir minha senha','Receba um link no e-mail cadastrado para criar ou recuperar sua senha.',`<form id="hub-recovery"><label><span class="field-label">Seu e-mail</span><input class="field" name="email" type="email" autocomplete="email" required></label><p id="recovery-feedback" role="status" aria-live="polite">${escape(message)}</p><button class="btn primary" type="submit">Enviar link</button></form><button class="btn" id="back-to-login" type="button">Voltar para entrar</button>`);
+  document.querySelector('#back-to-login').onclick=()=>showLogin();
+  const form=document.querySelector('#hub-recovery');form.addEventListener('submit',async event=>{
+   event.preventDefault();const button=form.querySelector('button'),feedback=document.querySelector('#recovery-feedback');button.disabled=true;
+   try{const {error}=await client.auth.resetPasswordForEmail(form.elements.email.value.trim(),{redirectTo:RECOVERY_URL});if(error)throw Error('Não foi possível enviar o link. Aguarde alguns minutos e tente novamente.');feedback.textContent='Se o e-mail estiver cadastrado, você receberá um link para definir a senha. Confira também o spam.';}catch(error){feedback.textContent=error.message||'Não foi possível enviar o link.';}finally{button.disabled=false;}
+  });
+ }
+ function showPasswordForm(){
+  app.innerHTML=loginFrame('Crie sua senha do E.Lab','Escolha uma senha e confirme abaixo.',`<form id="hub-password"><label><span class="field-label">Nova senha</span><input class="field" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="200" required></label><label><span class="field-label">Repita a nova senha</span><input class="field" name="confirmation" type="password" autocomplete="new-password" minlength="8" maxlength="200" required></label><p class="help">Use pelo menos 8 caracteres.</p><p id="password-feedback" role="status" aria-live="polite"></p><button class="btn primary" type="submit">Salvar minha senha</button></form>`);
+  const form=document.querySelector('#hub-password');form.addEventListener('submit',async event=>{
+   event.preventDefault();const button=form.querySelector('button'),feedback=document.querySelector('#password-feedback');
+   if(form.elements.password.value!==form.elements.confirmation.value){feedback.textContent='As senhas precisam ser iguais.';return;}
+   if(form.elements.password.value.length<8){feedback.textContent='Use pelo menos 8 caracteres.';return;}button.disabled=true;
+   try{const {error}=await client.auth.updateUser({password:form.elements.password.value});if(error)throw Error('Não foi possível salvar. O link pode ter expirado; solicite um novo link.');form.elements.password.value='';form.elements.confirmation.value='';recovering=false;authenticatedId=null;window.history?.replaceState(null,'',location.pathname||'/E.Lab/');await client.auth.signOut({scope:'local'});showLogin('Senha definida. Entre com seu e-mail e a nova senha.');}catch(error){feedback.textContent=error.message;button.disabled=false;}
+  });
+ }
+
  async function apiFetch(path,options={}){
   if(!/^\/(api\/|catalog\.json(?:$|\?))/.test(path))throw Error('Endereço de operação inválido.');
   const {data,error}=await client.auth.getSession();
@@ -39,10 +60,13 @@
  window.elabAuth={ready,fetch:apiFetch,showError:showLogin,async signOut(){await client?.auth.signOut({scope:'local'});location.reload()}};
  if(!client){showLogin('Não foi possível carregar o login. Atualize a página.');return;}
  client.auth.onAuthStateChange((event,session)=>{
+  if(event==='PASSWORD_RECOVERY'){recovering=true;showPasswordForm();return;}
+  if(recovering)return;
   if(event==='SIGNED_OUT'&&authenticatedId){location.reload();return}
   if(session&&authenticatedId&&session.user.id!==authenticatedId)location.reload();
  });
  client.auth.getSession().then(({data,error})=>{
+  if(recovering){if(error||!data.session)showRecoveryRequest('Seu link expirou ou é inválido. Solicite um novo link.');else showPasswordForm();return;}
   if(error||!data.session){showLogin();return;}
   authenticatedId=data.session.user.id;resolveReady();
  }).catch(()=>showLogin('Não foi possível recuperar sua sessão. Entre novamente.'));
