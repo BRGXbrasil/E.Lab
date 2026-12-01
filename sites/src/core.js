@@ -71,12 +71,31 @@ export function recoverQueueAppointments(previous,service,records=[],audits=[],s
  };
  for(const item of evidence)merge(item.f,item.source,true);
  for(const f of q.future||[])merge(f,f.source,false);
- q.future=[...found.values()].filter(f=>f.client&&f.professional);return q;
+ q.future=[...found.values()].filter(f=>f.client&&f.professional);
+ // Repair the old overlapping-return bug only when the latest persisted queue
+ // operation proves a booking left that same professional at the regular head.
+ const operations=records.filter(r=>r.kind==='queue_event'&&r.data?.service===service&&r.data.at)
+  .sort((a,b)=>a.data.at.localeCompare(b.data.at));
+ const latest=operations.at(-1)?.data,last=latest?.event;
+ const booking=last?.type==='schedule'&&q.future.find(f=>f.id===last.id&&f.professional===last.professional&&['scheduled','pending'].includes(f.status));
+ if(booking&&q.agendaNextUp!=null&&!(q.agendaReturns||[]).length&&
+    operations.filter(r=>r.data.at===latest.at).length===1){
+  const list=agendaOrdered(q);
+  if(list.length>1&&list[0].name===booking.professional)q.agendaNextUp=booking.professional;
+ }
+ return q;
 }
 export function queueEvent(previous,event){
  const day=event.day||businessDate(),q=structuredClone(previous||{people:[],nextUp:null,counts:{},future:[],week:''});q.counts||={};q.future||=[];q.people||=[];
  q.agendaNextUp??=q.nextUp;
- const consumeAgenda=name=>{const returned=(q.agendaReturns||[]).findIndex(r=>r.professional===name);if(returned>=0)q.agendaReturns.splice(returned,1);else q.agendaNextUp=name};
+ const consumeAgenda=name=>{
+  const returned=(q.agendaReturns||[]).findIndex(r=>r.professional===name);
+  // A returned turn can overlap the regular head: consume that position too,
+  // otherwise the same professional remains first after a successful booking.
+  const regularHead=agendaOrdered({...q,agendaReturns:[]})[0]?.name;
+  if(returned>=0)q.agendaReturns.splice(returned,1);
+  if(returned<0||regularHead===name)q.agendaNextUp=name;
+ };
  const cleanName=x=>typeof x==='string'?x.trim().slice(0,100):'';
  const names=q.people.map(x=>x.name);const eligible=()=>q.people.filter(p=>p.operational!==false&&isOperationalName(p.name)&&effectiveStatus(p,day)==='present');
  const nextAfter=name=>{const available=eligible();if(!available.length)return null;const i=available.findIndex(p=>p.name===name);if(i>=0)return available[(i+1)%available.length].name;const j=q.people.findIndex(p=>p.name===name);return (available.find(p=>q.people.indexOf(p)>j)||available[0]).name};
