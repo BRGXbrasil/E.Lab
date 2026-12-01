@@ -453,3 +453,5 @@ dialog{position:fixed;inset:0 0 0 auto;margin:0;height:100dvh;max-height:100dvh;
  .sidebar.menu-open .nav-group{margin-bottom:12px}
  #toast{bottom:calc(82px + env(safe-area-inset-bottom,0px))}
 }
+
+.profile-appointment{border:1px solid var(--line);border-radius:14px;padding:16px;margin:18px 0;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}.profile-appointment p{margin:0;display:grid;gap:4px}.profile-appointment p span{font-size:14px;color:var(--muted)}.profile-appointment strong{font-size:18px}.profile-appointment .actions{margin:0}
