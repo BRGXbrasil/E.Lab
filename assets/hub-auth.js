@@ -56,7 +56,7 @@
   const {data,error}=await client.auth.getSession();
   if(error||!data.session?.access_token)throw Object.assign(Error('Entre com seu acesso.'),{status:401});
   const headers=new Headers(options.headers);headers.set('Authorization','Bearer '+data.session.access_token);
-  return fetch(API+path,{...options,headers,credentials:'omit'});
+  try{return await fetch(API+path,{...options,headers,credentials:'omit',signal:options.signal||AbortSignal.timeout(30000)})}catch(error){if(['TimeoutError','AbortError'].includes(error.name))throw Error('O servidor demorou para responder. Tente novamente.');throw Error('Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.');}
  }
  window.elabAuth={ready,fetch:apiFetch,showError:showLogin,async signOut(){await client?.auth.signOut({scope:'local'});location.reload()}};
  if(!client){showLogin('Não foi possível carregar o login. Atualize a página.');return;}
