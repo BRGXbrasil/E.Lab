@@ -3,20 +3,21 @@
  const PUBLIC_KEY='sb_publishable_nviD65C5Y-mgrj04dwEheQ_x17AjVfL';
  const API='https://elab.dazzlingbegonia2.chatgpt.site';
  const RECOVERY_URL='https://brgxbrasil.github.io/E.Lab/?recovery=1';
+ const OWNER_EMAIL='dieggo.borges@gmail.com';
  const app=document.querySelector('#app');
  const client=window.supabase?.createClient(SUPABASE_URL,PUBLIC_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:'elab-hub-auth'}});
  let resolveReady,authenticatedId=null,recovering=/[?&]recovery=1(?:&|$)/.test(location.search||'')||/(?:^#|&)type=recovery(?:&|$)/.test(location.hash||'');
  const ready=new Promise(resolve=>{resolveReady=resolve});
  const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  function showLogin(message=''){
-  app.innerHTML=`<main class="login-page"><section class="card login-card"><div class="wordmark">E.Lab Hub<span>BOUTIQUE</span></div><h1>Bem-vinda</h1><p class="sub">Entre com seu acesso individual.</p><form id="hub-login"><label><span class="field-label">Nome de usuário ou e-mail</span><input class="field" name="username" autocomplete="username" maxlength="160" required></label><label><span class="field-label">Senha</span><input class="field" name="password" type="password" autocomplete="current-password" maxlength="200" required></label><p id="login-feedback" role="status" aria-live="polite">${escape(message)}</p><button class="btn primary" type="submit">Entrar</button></form><button class="btn" id="open-recovery" type="button">Não tenho senha / Esqueci minha senha</button></section></main>`;
+  app.innerHTML=`<main class="login-page"><section class="card login-card"><div class="wordmark">BRGX<span>HUB</span></div><h1>Entrar</h1><p class="sub">Entre com seu e-mail e a senha do BRGX. No primeiro acesso, defina sua senha pelo link enviado ao e-mail.</p><form id="hub-login"><label><span class="field-label">E-mail</span><input class="field" name="username" type="email" autocomplete="username" value="dieggo.borges@gmail.com" readonly required></label><label><span class="field-label">Senha</span><input class="field" name="password" type="password" autocomplete="current-password" maxlength="200" required></label><p id="login-feedback" role="status" aria-live="polite">${escape(message)}</p><button class="btn primary" type="submit">Entrar</button></form><button class="btn" id="open-recovery" type="button">Primeiro acesso / Esqueci minha senha</button></section></main>`;
   const recoveryButton=document.querySelector('#open-recovery');if(recoveryButton)recoveryButton.onclick=()=>showRecoveryRequest();
   const form=document.querySelector('#hub-login');
   form.addEventListener('submit',async event=>{
    event.preventDefault();const button=form.querySelector('button'),feedback=document.querySelector('#login-feedback');button.disabled=true;feedback.textContent='Entrando…';
    try{
     if(!client)throw Error('Não foi possível carregar o login. Atualize a página.');
-    const username=form.elements.username.value.trim(),password=form.elements.password.value;
+    const username=form.elements.username.value.trim(),password=form.elements.password.value;if(username.toLowerCase()!==OWNER_EMAIL)throw Error('Acesso exclusivo do proprietário.');
     if(username.includes('@')){const {error}=await client.auth.signInWithPassword({email:username,password});if(error)throw Error('Usuário ou senha inválidos.');}
     else{
      const response=await fetch(SUPABASE_URL+'/functions/v1/elab-login',{method:'POST',headers:{'Content-Type':'application/json',apikey:PUBLIC_KEY},body:JSON.stringify({username,password})});
@@ -31,9 +32,9 @@
    }catch(error){feedback.textContent=error.message||'Não foi possível entrar. Tente novamente.';button.disabled=false;}
   });
  }
- function loginFrame(title,subtitle,content){return `<main class="login-page"><section class="card login-card"><div class="wordmark">E.Lab Hub<span>BOUTIQUE</span></div><h1>${escape(title)}</h1><p class="sub">${escape(subtitle)}</p>${content}</section></main>`}
+ function loginFrame(title,subtitle,content){return `<main class="login-page"><section class="card login-card"><div class="wordmark">BRGX<span>HUB</span></div><h1>${escape(title)}</h1><p class="sub">${escape(subtitle)}</p>${content}</section></main>`}
  function showRecoveryRequest(message=''){
-  app.innerHTML=loginFrame('Definir minha senha','Receba um link no e-mail cadastrado para criar ou recuperar sua senha.',`<form id="hub-recovery"><label><span class="field-label">Seu e-mail</span><input class="field" name="email" type="email" autocomplete="email" required></label><p id="recovery-feedback" role="status" aria-live="polite">${escape(message)}</p><button class="btn primary" type="submit">Enviar link</button></form><button class="btn" id="back-to-login" type="button">Voltar para entrar</button>`);
+  app.innerHTML=loginFrame('Definir minha senha','Receba um link no e-mail cadastrado para criar ou recuperar sua senha.',`<form id="hub-recovery"><label><span class="field-label">Seu e-mail</span><input class="field" name="email" type="email" autocomplete="email" value="dieggo.borges@gmail.com" readonly required></label><p id="recovery-feedback" role="status" aria-live="polite">${escape(message)}</p><button class="btn primary" type="submit">Enviar link</button></form><button class="btn" id="back-to-login" type="button">Voltar para entrar</button>`);
   document.querySelector('#back-to-login').onclick=()=>showLogin();
   const form=document.querySelector('#hub-recovery');form.addEventListener('submit',async event=>{
    event.preventDefault();const button=form.querySelector('button'),feedback=document.querySelector('#recovery-feedback');button.disabled=true;
@@ -41,7 +42,7 @@
   });
  }
  function showPasswordForm(){
-  app.innerHTML=loginFrame('Crie sua senha do E.Lab','Escolha uma senha e confirme abaixo.',`<form id="hub-password"><label><span class="field-label">Nova senha</span><input class="field" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="200" required></label><label><span class="field-label">Repita a nova senha</span><input class="field" name="confirmation" type="password" autocomplete="new-password" minlength="8" maxlength="200" required></label><p class="help">Use pelo menos 8 caracteres.</p><p id="password-feedback" role="status" aria-live="polite"></p><button class="btn primary" type="submit">Salvar minha senha</button></form>`);
+  app.innerHTML=loginFrame('Crie sua senha do BRGX','Escolha uma senha e confirme abaixo.',`<form id="hub-password"><label><span class="field-label">Nova senha</span><input class="field" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="200" required></label><label><span class="field-label">Repita a nova senha</span><input class="field" name="confirmation" type="password" autocomplete="new-password" minlength="8" maxlength="200" required></label><p class="help">Use pelo menos 8 caracteres.</p><p id="password-feedback" role="status" aria-live="polite"></p><button class="btn primary" type="submit">Salvar minha senha</button></form>`);
   const form=document.querySelector('#hub-password');form.addEventListener('submit',async event=>{
    event.preventDefault();const button=form.querySelector('button'),feedback=document.querySelector('#password-feedback');
    if(form.elements.password.value!==form.elements.confirmation.value){feedback.textContent='As senhas precisam ser iguais.';return;}
