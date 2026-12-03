@@ -23,8 +23,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      - name: Stage public pages
+        run: |
+          mkdir -p public-pages/assets public-pages/meu-perfil public-pages/v2/free
+          cp index.html painel.html lista-da-vez*.html procedimentos.html treinamentos.html public-pages/
+          cp assets/fflate.js assets/hub-auth.js assets/supabase-2.76.1.js public-pages/assets/
+          cp meu-perfil/index.html public-pages/meu-perfil/
+          cp v2/free/index.html v2/free/lista-da-vez.html public-pages/v2/free/
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: public-pages
       - id: deployment
         uses: actions/deploy-pages@v4
