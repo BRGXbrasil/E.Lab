@@ -66,7 +66,8 @@
   if(event==='SIGNED_OUT'&&authenticatedId){location.reload();return}
   if(session&&authenticatedId&&session.user.id!==authenticatedId)location.reload();
  });
- client.auth.getSession().then(({data,error})=>{
+ client.auth.getSession().then(async({data,error})=>{
+  if(data.session?.user?.email&&data.session.user.email.toLowerCase()!==OWNER_EMAIL){await client.auth.signOut({scope:'local'});showLogin('Entre com dieggo.borges@gmail.com e sua senha do BRGX.');return;}
   if(recovering){if(error||!data.session)showRecoveryRequest('Seu link expirou ou é inválido. Solicite um novo link.');else showPasswordForm();return;}
   if(error||!data.session){showLogin();return;}
   authenticatedId=data.session.user.id;resolveReady();
